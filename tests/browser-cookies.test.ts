@@ -39,4 +39,17 @@ describe("browser cookie discovery", () => {
       join(directory, "Profile 1", "Cookies"),
     ]);
   });
+
+  it("checks both root cookie locations when both databases exist", () => {
+    const directory = mkdtempSync(join(tmpdir(), "slack2-cookies-"));
+    temporaryDirectories.push(directory);
+    mkdirSync(join(directory, "Network"), { recursive: true });
+    writeFileSync(join(directory, "Cookies"), "");
+    writeFileSync(join(directory, "Network", "Cookies"), "");
+
+    expect(findCookieDbs(directory)).toEqual([
+      join(directory, "Cookies"),
+      join(directory, "Network", "Cookies"),
+    ]);
+  });
 });

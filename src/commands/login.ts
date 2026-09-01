@@ -60,6 +60,7 @@ export const loginCommand = defineCommand({
         throw new Error(
           `Could not find a Slack session cookie${workspace ? ` for ${workspace}` : ""}.\n` +
           "  Make sure you are logged in to Slack in a Chromium browser or the desktop app,\n" +
+          "  (the official `slack login` OAuth session is separate),\n" +
           "  or provide it manually: slack2 login --cookie xoxd-...",
         );
       }

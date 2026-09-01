@@ -2,6 +2,45 @@ import { defineCommand } from "citty";
 import { loadApps } from "../lib/config.ts";
 import { fetchRemoteApps } from "../lib/remote.ts";
 
+export interface ListedApp {
+  name: string;
+  workspace: string;
+  appId: string;
+  distribution: string;
+  hasToken: boolean;
+}
+
+/**
+ * Keep locally imported apps visible even when Slack no longer includes them
+ * on the app-management page (for example, externally managed or legacy apps).
+ */
+export function mergeApps(
+  remoteApps: Awaited<ReturnType<typeof fetchRemoteApps>>,
+  localApps: ReturnType<typeof loadApps>,
+): ListedApp[] {
+  const listed: ListedApp[] = remoteApps.map((remote) => {
+    const local = localApps.find((app) => app.app_id === remote.appId);
+    return {
+      ...remote,
+      hasToken: !!local?.bot_token,
+    };
+  });
+
+  const remoteIds = new Set(remoteApps.map((app) => app.appId));
+  for (const local of localApps) {
+    if (remoteIds.has(local.app_id)) continue;
+    listed.push({
+      name: local.name,
+      workspace: local.workspace,
+      appId: local.app_id,
+      distribution: "Local only",
+      hasToken: !!local.bot_token,
+    });
+  }
+
+  return listed;
+}
+
 export const listCommand = defineCommand({
   meta: {
     name: "list",
@@ -18,13 +57,7 @@ export const listCommand = defineCommand({
     const remoteApps = await fetchRemoteApps();
     const localApps = loadApps();
 
-    const merged = remoteApps.map((r) => {
-      const local = localApps.find((l) => l.app_id === r.appId);
-      return {
-        ...r,
-        hasToken: !!local?.bot_token,
-      };
-    });
+    const merged = mergeApps(remoteApps, localApps);
 
     if (merged.length === 0) {
       console.log("No apps found.");

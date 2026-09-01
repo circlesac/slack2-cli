@@ -7,7 +7,7 @@
  */
 
 import { Database } from "bun:sqlite";
-import { copyFileSync, unlinkSync } from "node:fs";
+import { copyFileSync, existsSync, unlinkSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { execSync } from "node:child_process";
@@ -96,6 +96,21 @@ function decryptCookie(encrypted: Buffer, key: Buffer): string {
 function findSlackCookieInDb(cookiesPath: string, browser: BrowserConfig): string | null {
   const tmpDb = join(tmpdir(), `slack2-cookies-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
   copyFileSync(cookiesPath, tmpDb);
+  const sidecars: string[] = [];
+  // Chromium keeps recent writes in SQLite's WAL. Copy the sidecars next to
+  // the snapshot so an active browser profile's newest cookie is visible.
+  for (const suffix of ["-wal", "-shm"]) {
+    const source = `${cookiesPath}${suffix}`;
+    const destination = `${tmpDb}${suffix}`;
+    if (!existsSync(source)) continue;
+    try {
+      copyFileSync(source, destination);
+      sidecars.push(destination);
+    } catch {
+      // The browser may rotate a sidecar while we copy; the main DB remains
+      // a valid fallback and will be tried normally below.
+    }
+  }
   try {
     const db = new Database(tmpDb, { readonly: true });
     const row = db
@@ -118,6 +133,9 @@ function findSlackCookieInDb(cookiesPath: string, browser: BrowserConfig): strin
     return null;
   } finally {
     try { unlinkSync(tmpDb); } catch {}
+    for (const sidecar of sidecars) {
+      try { unlinkSync(sidecar); } catch {}
+    }
   }
 }
 

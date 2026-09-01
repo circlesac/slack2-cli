@@ -8,7 +8,6 @@ export function findCookieDbs(userDataDir: string): string[] {
     const path = join(userDataDir, ...rel);
     if (existsSync(path)) {
       dbs.push(path);
-      break;
     }
   }
   let entries: string[];
@@ -29,7 +28,6 @@ export function findCookieDbs(userDataDir: string): string[] {
       const path = join(dir, ...rel);
       if (existsSync(path)) {
         dbs.push(path);
-        break;
       }
     }
   }

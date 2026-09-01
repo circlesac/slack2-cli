@@ -118,6 +118,12 @@ export async function scrapeApp(appId: string): Promise<ScrapedApp> {
   });
 
   if (res.status !== 200) {
+    if (res.status === 404) {
+      throw new Error(
+        `Slack did not expose an app-management page for ${appId}. ` +
+        "It may be externally managed, legacy, or deleted; slack2 cannot import credentials without that page.",
+      );
+    }
     throw new Error(`Failed to fetch app page: HTTP ${res.status}`);
   }
 
